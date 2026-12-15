@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+<meta name="theme-color" content="#f4f4f4">
+<title>Leitor de Cifras Offline</title>
+<style>
+:root{--bg:#eceef1;--paper:#fff;--ink:#222;--muted:#737780;--line:#e2e4e8}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+.toolbar,.editor-tools{position:sticky;z-index:20;background:rgba(250,250,251,.97);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.toolbar{top:0}.editor-tools{top:52px;display:none;background:#f7f7f8}.editor-tools.show{display:flex}
+#quickSongs{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 10px;background:rgba(247,248,250,.96);border-bottom:1px solid #e5e6e9;box-shadow:0 1px 5px #00000008}
+#quickSongs .quickLabel{font-size:10px;color:#8a8d93;white-space:nowrap}
+#quickAddBtn{flex:0 0 auto;border:1px dashed #c9cdd3;border-radius:14px;background:#fff;color:#555;padding:5px 10px;font-size:11px;cursor:pointer}
+#quickAddBtn:hover{background:#eef0f3}
+#quickSongButtons{display:flex;gap:5px;overflow-x:auto;min-width:0;flex:1;scrollbar-width:none}
+#quickSongButtons::-webkit-scrollbar{display:none}
+#quickSongButtons button{flex:0 0 auto;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #e1e3e7;border-radius:14px;background:#fff;color:#555;padding:5px 10px;font-size:11px;cursor:pointer}
+#quickSongButtons button.current{background:#e9ebee;border-color:#cfd2d7;color:#222;font-weight:600}
+body.clean #quickSongs{display:flex}
+@media print{#quickSongs{display:none!important}}
+button,select,label{font-family:inherit}
+.toolbar button,.toolbar select,.editor-tools button,.editor-tools select,.editor-tools label{height:34px;border:1px solid #dedfe3;border-radius:7px;background:#fff;color:#444;padding:0 9px;font-size:12px;cursor:pointer}
+.toolbar button:hover,.editor-tools button:hover{background:#f0f1f3}
+button.active{background:#30343b!important;color:white!important}
+.editor-tools input[type=color]{width:28px;height:24px;vertical-align:middle;border:0;background:none;padding:0}
+.toolbar .status{margin-left:auto;font-size:11px;color:#777}
+#fileInput,#multiFileInput{display:none}
+main{width:100%;max-width:1040px;margin:22px auto;padding:0 16px 60px}
+.paper{background:#fff;width:100%;min-height:78vh;padding:clamp(22px,5vw,62px);box-shadow:0 4px 22px #17202b12;border-radius:4px;overflow-wrap:anywhere}
+#songTitle{font-size:calc(26px * var(--zoom,1));line-height:1.25;font-weight:700;margin:0 0 10px;outline:none}
+.meta{font-size:12px;color:var(--muted);margin-bottom:26px}
+#content{font-size:calc(18px * var(--zoom,1));line-height:1.55;overflow-wrap:anywhere;outline:none;min-height:50vh}
+#content:focus,#songTitle:focus{outline:1px dashed #c4c6ca;outline-offset:4px}
+.locked #content,.locked #songTitle{outline:none!important}
+.hint{text-align:center;color:#92959b;font-size:11px;margin:13px auto}
+#libraryPanel{display:none;position:fixed;z-index:40;top:12%;right:3%;width:min(430px,94vw);max-height:76vh;overflow:auto;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 12px 45px #0003;padding:14px}
+.libraryHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.libraryHead strong{font-size:16px;flex:1}
+#librarySearch{width:100%;height:36px;border:1px solid #ddd;border-radius:7px;padding:8px;margin-bottom:8px}
+#libraryList{display:grid;gap:7px}
+#libraryCount{font-size:11px;color:#777;margin:5px 0 10px}
+body.clean .toolbar,body.clean .editor-tools{display:none!important}
+body.clean main{margin-top:0}
+.reveal{display:none;position:fixed;z-index:50;right:12px;bottom:12px;width:42px;height:42px;border:0;border-radius:50%;background:#25282dcc;color:white;font-size:18px}
+body.clean .reveal{display:block}
+body.fullscreen main{max-width:100%;padding:0;margin:0}
+body.fullscreen .paper{min-height:100vh;border-radius:0;box-shadow:none}
+@media(max-width:700px){main{margin:10px auto;padding:0 7px 30px}.paper{padding:24px 18px;min-height:85vh}#songTitle{font-size:calc(22px * var(--zoom,1))}#content{font-size:calc(16px * var(--zoom,1));line-height:1.5}.toolbar{gap:5px;padding:6px}.toolbar button,.editor-tools button,.editor-tools select{height:32px;font-size:11px;padding:0 7px}.toolbar .status{width:100%;margin:0 2px}.editor-tools{top:0;padding:6px}}
+@media print{@page{margin:15mm}html,body{background:#fff!important}.toolbar,.editor-tools,.hint,.reveal,#libraryPanel{display:none!important}main{max-width:none;margin:0;padding:0}.paper{box-shadow:none;border:0;padding:0;min-height:0}#content,#songTitle{outline:none!important}}
+</style>
+</head>
+<body class="locked">
+<div id="quickSongs" aria-label="Atalhos das músicas salvas">
+ <span class="quickLabel">Músicas</span><div id="quickSongButtons"></div><button id="quickAddBtn" type="button">＋ Adicionar música</button>
+</div>
+<nav class="toolbar" aria-label="Controles">
+ <button id="openBtn">Abrir</button><button id="libraryBtn">Biblioteca</button><button id="addLibraryBtn">Guardar música</button>
+ <button id="editBtn">Editar</button><button id="lockBtn" class="active">Bloqueado</button>
+ <button id="saveBtn">Exportar</button><button id="pdfBtn">PDF</button><button id="jpgBtn">JPG</button>
+ <button id="zoomOut">A−</button><button id="zoomIn">A+</button><button id="fullBtn">Tela cheia</button><button id="cleanBtn">Ocultar controles</button>
+ <span class="status" id="status">Modo leitura</span>
+ <input id="fileInput" type="file" accept=".cifra,.json,application/json">
+ <input id="multiFileInput" type="file" accept=".cifra,.json,application/json" multiple>
+</nav>
+<div class="editor-tools" id="editorTools">
+ <select id="fontFamily"><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Courier New</option><option>Times New Roman</option></select>
+ <select id="fontSize"><option value="1">Muito pequeno</option><option value="2">Pequeno</option><option value="3" selected>Normal</option><option value="4">Grande</option><option value="5">Muito grande</option><option value="6">Título</option><option value="7">Extra grande</option></select>
+ <button data-cmd="bold"><b>B</b></button><button data-cmd="italic"><i>I</i></button><button data-cmd="underline"><u>U</u></button>
+ <label>Letra <input type="color" id="textColor" value="#222222"></label><label>Marca <input type="color" id="highlightColor" value="#fff176"></label>
+ <button data-cmd="justifyLeft">← Alinhar</button><button data-cmd="justifyCenter">Centralizar</button><button data-cmd="justifyRight">Direita →</button>
+ <button data-cmd="insertUnorderedList">• Lista</button><button id="removeFormat">Limpar</button><button id="undoBtn">↶</button><button id="redoBtn">↷</button>
+</div>
+<main><article class="paper" id="paper">
+ <h1 id="songTitle">Leitor de Cifras Offline</h1>
+ <div class="meta" id="meta">Importe um arquivo .cifra para começar</div>
+ <section id="content" contenteditable="false"><p>Toque em <b>Abrir</b> para carregar sua cifra.</p></section>
+</article><div class="hint">Controles discretos • Funciona offline • Celular, tablet e computador</div></main>
+<section id="libraryPanel" aria-label="Biblioteca de músicas">
+ <div class="libraryHead"><strong>Minha biblioteca</strong><button id="importLibraryBtn">Importar várias</button><button id="closeLibraryBtn">Fechar</button></div>
+ <input id="librarySearch" type="search" placeholder="Pesquisar música...">
+ <div id="libraryCount">0 músicas</div><div id="libraryList"></div>
+</section>
+<button class="reveal" id="revealBtn" title="Mostrar controles">☰</button>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const titleEl=$('songTitle'),contentEl=$('content'),metaEl=$('meta'),statusEl=$('status');
+let locked=true,zoom=1,saveTimer=null;
+const LIB_KEY='bibliotecaCifrasOffline_v2',DOC_KEY='leitorCifraOffline_v2';
+const safeName=s=>(s||'minha-cifra').replace(/[\\/:*?"<>|]/g,'').trim()||'minha-cifra';
+const setStatus=s=>statusEl.textContent=s;
+function setLocked(v){locked=!!v;document.body.classList.toggle('locked',locked);contentEl.contentEditable=String(!locked);titleEl.contentEditable=String(!locked);$('lockBtn').textContent=locked?'Bloqueado':'Bloquear';$('lockBtn').classList.toggle('active',locked);$('editBtn').textContent=locked?'Editar':'Concluir edição';$('editorTools').classList.toggle('show',!locked);setStatus(locked?'Modo leitura':'Modo edição');}
+function saveLocal(){try{localStorage.setItem(DOC_KEY,JSON.stringify({nome:titleEl.textContent,conteudo:contentEl.innerHTML,meta:metaEl.textContent}));}catch(e){setStatus('Armazenamento local cheio');}}
+function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(saveLocal,300);}
+function normalizeObject(o,fileName=''){
+ if(typeof o==='string'){try{o=JSON.parse(o)}catch(e){return {nome:fileName||'Cifra',conteudo:o,meta:'Arquivo de texto'}}}
+ if(!o||typeof o!=='object')throw Error('Formato de arquivo não reconhecido.');
+ let body=o.conteudo??o.content??o.html??o.texto??o.text;
+ if(typeof body!=='string')throw Error('Não encontrei o conteúdo da cifra no arquivo.');
+ return {nome:String(o.nome||o.titulo||o.title||fileName.replace(/\.[^.]+$/,'')||'Cifra sem título'),conteudo:body,meta:o.tom?'Tom: '+o.tom:(o.meta||o.compasso||'Cifra importada')};
+}
+function openSong(o){const song=normalizeObject(o);titleEl.textContent=song.nome;contentEl.innerHTML=song.conteudo;metaEl.textContent=song.meta;setLocked(true);saveLocal();setStatus('Música aberta');}
+function getLibrary(){try{const v=JSON.parse(localStorage.getItem(LIB_KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function putLibrary(items){try{localStorage.setItem(LIB_KEY,JSON.stringify(items));return true}catch(e){alert('Armazenamento cheio. Exporte algumas músicas antes de adicionar outras.');return false}}
+function newId(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)}
+function currentSong(){return {id:newId(),nome:titleEl.textContent.trim()||'Cifra sem título',conteudo:contentEl.innerHTML,meta:metaEl.textContent||'',atualizado:new Date().toISOString()}}
+function renderQuickSongs(){
+ const box=$('quickSongs'),buttons=$('quickSongButtons'),items=getLibrary().slice(0,5);
+ buttons.innerHTML='';
+ box.style.display='flex';
+ items.forEach(song=>{
+  const b=document.createElement('button');
+  b.textContent=song.nome||'Cifra';
+  b.title='Abrir '+(song.nome||'cifra');
+  if((song.nome||'')===titleEl.textContent)b.classList.add('current');
+  b.onclick=()=>{openSong(song);window.scrollTo(0,0);renderQuickSongs();};
+  buttons.append(b);
+ });
+}
+function addToLibrary(song,quiet=false){
+ const data=getLibrary(),key=song.nome.trim().toLocaleLowerCase('pt-BR'),old=data.find(x=>(x.nome||'').trim().toLocaleLowerCase('pt-BR')===key);
+ if(old){if(!quiet&&!confirm('Já existe uma música com esse nome. Deseja substituir?'))return;Object.assign(old,song,{id:old.id});}
+ else{
+  if(data.length>=5){if(!quiet)alert('Você já tem 5 músicas salvas. Abra a Biblioteca e exclua uma para adicionar outra.');return;}
+  data.push(song);
+ }
+ if(putLibrary(data)){renderLibrary();renderQuickSongs();if(!quiet)alert('Música guardada neste aparelho.');}
+}
+function renderLibrary(){
+ const list=$('libraryList'),q=$('librarySearch').value.trim().toLocaleLowerCase('pt-BR'),all=getLibrary().sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));renderQuickSongs();
+ const shown=all.filter(x=>(x.nome||'').toLocaleLowerCase('pt-BR').includes(q));$('libraryCount').textContent=all.length+' '+(all.length===1?'música':'músicas');list.innerHTML='';
+ if(!shown.length){list.textContent='Nenhuma música salva. Abra uma cifra e toque em “Guardar música”.';return}
+ shown.forEach(song=>{
+  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:7px;border:1px solid #e5e6e9;border-radius:8px;padding:9px';
+  const open=document.createElement('button');open.textContent=song.nome||'Cifra';open.style.cssText='flex:1;text-align:left;white-space:normal;height:auto;min-height:34px';open.onclick=()=>{openSong(song);$('libraryPanel').style.display='none';window.scrollTo(0,0)};
+  const rename=document.createElement('button');rename.textContent='✎';rename.title='Renomear';rename.onclick=()=>{const n=prompt('Novo nome:',song.nome);if(n&&n.trim()){const a=getLibrary(),v=a.find(x=>x.id===song.id);if(v){v.nome=n.trim();v.atualizado=new Date().toISOString();putLibrary(a);renderLibrary()}}};
+  const del=document.createElement('button');del.textContent='×';del.title='Excluir';del.onclick=()=>{if(confirm('Excluir '+song.nome+' da biblioteca?')){putLibrary(getLibrary().filter(x=>x.id!==song.id));renderLibrary()}};
+  row.append(open,rename,del);list.append(row);
+ });
+}
+$('openBtn').onclick=()=>$('fileInput').click();
+$('quickAddBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async()=>{const f=$('fileInput').files&&$('fileInput').files[0];if(!f)return;try{const raw=await f.text();const parsed=(()=>{try{return JSON.parse(raw)}catch(e){return raw}})();const song=normalizeObject(parsed,f.name);openSong(song);if(getLibrary().length<5||getLibrary().some(x=>(x.nome||'').trim().toLocaleLowerCase('pt-BR')===song.nome.trim().toLocaleLowerCase('pt-BR'))){addToLibrary({...song,id:newId(),atualizado:new Date().toISOString()},true)}else{alert('A música foi aberta, mas sua lista já tem 5 músicas. Exclua uma na Biblioteca para criar um botão para esta música.')}}catch(e){alert('Não foi possível abrir este arquivo: '+e.message)}$('fileInput').value=''};
+$('multiFileInput').onchange=async()=>{const files=Array.from($('multiFileInput').files||[]);let ok=0,fail=0;for(const f of files){try{let raw=await f.text(),obj;try{obj=JSON.parse(raw)}catch(e){obj=raw}const s=normalizeObject(obj,f.name);addToLibrary({...s,id:newId(),atualizado:new Date().toISOString()},true);ok++}catch(e){fail++}}renderLibrary();$('libraryPanel').style.display='block';alert(ok+' arquivo(s) importado(s).'+(fail?' '+fail+' não puderam ser lidos.':''));$('multiFileInput').value=''};
+$('libraryBtn').onclick=()=>{$('libraryPanel').style.display=$('libraryPanel').style.display==='block'?'none':'block';renderLibrary()};
+$('closeLibraryBtn').onclick=()=>$('libraryPanel').style.display='none';
+$('librarySearch').oninput=renderLibrary;
+$('importLibraryBtn').onclick=()=>$('multiFileInput').click();
+$('addLibraryBtn').onclick=()=>addToLibrary(currentSong());
+$('editBtn').onclick=()=>setLocked(!locked);
+$('lockBtn').onclick=()=>setLocked(!locked);
+function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+$('saveBtn').onclick=()=>{const o={tipo:'EditorCifrasPro',versao:1,nome:titleEl.textContent.trim()||'Cifra',tom:'',conteudo:contentEl.innerHTML,data:new Date().toISOString()};download(new Blob([JSON.stringify(o,null,2)],{type:'application/json;charset=utf-8'}),safeName(o.nome)+'.cifra');saveLocal();setStatus('Cifra exportada')};
+$('pdfBtn').onclick=()=>window.print();
+$('jpgBtn').onclick=()=>{const paper=$('paper'),w=Math.min(1200,Math.max(700,paper.clientWidth)),pad=Math.round(w*.06),clone=paper.cloneNode(true);clone.style.cssText=`width:${w}px;padding:${pad}px;background:#fff;color:#222;font-family:Arial,sans-serif;box-shadow:none;border-radius:0`;const markup=new XMLSerializer().serializeToString(clone),h=Math.max(700,paper.scrollHeight),svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">${markup}</div></foreignObject></svg>`,url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),img=new Image();img.onload=()=>{const c=document.createElement('canvas'),scale=2;c.width=w*scale;c.height=h*scale;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);c.toBlob(b=>{if(b)download(b,safeName(titleEl.textContent)+'.jpg');else alert('Não foi possível gerar JPG.');URL.revokeObjectURL(url)},'image/jpeg',.94)};img.onerror=()=>{URL.revokeObjectURL(url);alert('Este navegador não conseguiu gerar JPG. Use PDF/Imprimir.')};img.src=url};
+document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{contentEl.focus();document.execCommand(b.dataset.cmd,false,null);scheduleSave()});
+$('fontSize').onchange=e=>{contentEl.focus();document.execCommand('fontSize',false,e.target.value);scheduleSave()};
+$('fontFamily').onchange=e=>{contentEl.focus();document.execCommand('fontName',false,e.target.value);scheduleSave()};
+$('textColor').oninput=e=>{contentEl.focus();document.execCommand('foreColor',false,e.target.value);scheduleSave()};
+$('highlightColor').oninput=e=>{contentEl.focus();document.execCommand('hiliteColor',false,e.target.value);scheduleSave()};
+$('removeFormat').onclick=()=>{contentEl.focus();document.execCommand('removeFormat');scheduleSave()};
+$('undoBtn').onclick=()=>{contentEl.focus();document.execCommand('undo');scheduleSave()};
+$('redoBtn').onclick=()=>{contentEl.focus();document.execCommand('redo');scheduleSave()};
+$('zoomIn').onclick=()=>{zoom=Math.min(2,+(zoom+.1).toFixed(2));document.body.style.setProperty('--zoom',zoom)};
+$('zoomOut').onclick=()=>{zoom=Math.max(.65,+(zoom-.1).toFixed(2));document.body.style.setProperty('--zoom',zoom)};
+$('fullBtn').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){document.body.classList.toggle('fullscreen')}};
+$('cleanBtn').onclick=()=>document.body.classList.add('clean');$('revealBtn').onclick=()=>document.body.classList.remove('clean');document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('clean')});
+contentEl.addEventListener('input',scheduleSave);titleEl.addEventListener('input',()=>{scheduleSave();renderQuickSongs()});
+try{const saved=JSON.parse(localStorage.getItem(DOC_KEY)||'null');if(saved){titleEl.textContent=saved.nome||'Cifra';contentEl.innerHTML=saved.conteudo||'';metaEl.textContent=saved.meta||'Cifra salva neste aparelho'}}catch(e){}
+setLocked(true);renderQuickSongs();
+})();
+</script>
+</body>
+</html>

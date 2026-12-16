@@ -1,8 +1,12 @@
 {
-  "name": "Leitor de cifras",
-  "short_name": "Lietor de cifras",
-  "start_url": "./index.html",
+  "id": "./",
+  "name": "Leitor de Cifras",
+  "short_name": "Cifras",
+  "description": "Leitor de cifras musicais offline",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#000000",
   "icons": [

@@ -30,6 +30,8 @@ button,select,label{font-family:inherit}
 button.active{background:#30343b!important;color:white!important}
 .editor-tools input[type=color]{width:28px;height:24px;vertical-align:middle;border:0;background:none;padding:0}
 .toolbar .status{margin-left:auto;font-size:11px;color:#777}
+#shareSongBtn,#shareSiteBtn{height:29px!important;padding:0 8px!important;font-size:11px!important;color:#68707b!important;background:#f8f9fa!important;border:1px solid #e6e8eb!important;border-radius:14px!important}
+#shareSongBtn:hover,#shareSiteBtn:hover{background:#eef1f4!important;color:#333!important}
 #fileInput,#multiFileInput{display:none}
 main{width:100%;max-width:1040px;margin:22px auto;padding:0 16px 60px}
 .paper{background:#fff;width:100%;min-height:78vh;padding:clamp(22px,5vw,62px);box-shadow:0 4px 22px #17202b12;border-radius:4px;overflow-wrap:anywhere}
@@ -61,6 +63,10 @@ body.fullscreen .paper{min-height:100vh;border-radius:0;box-shadow:none}
 #content div {
     text-align: left;
 }
+#cleanBtn {
+    background-color: green !important;
+    color: white !important;
+}
 </style>
 </head>
 <body class="locked">
@@ -71,6 +77,8 @@ body.fullscreen .paper{min-height:100vh;border-radius:0;box-shadow:none}
  <button id="openBtn">Abrir</button><button id="libraryBtn">Biblioteca</button><button id="addLibraryBtn">Guardar música</button>
  <button id="editBtn">Editar</button><button id="lockBtn" class="active">Bloqueado</button>
  <button id="saveBtn">Exportar</button><button id="pdfBtn">PDF</button><button id="jpgBtn">JPG</button>
+  <button id="shareSongBtn" title="Compartilhar esta música">↗ Música</button>
+  <button id="shareSiteBtn" title="Compartilhar o site">Compartilhar</button>
  <button id="zoomOut">A−</button><button id="zoomIn">A+</button><button id="fullBtn">Tela cheia</button><button id="cleanBtn">Ocultar controles</button>
  <button onclick="window.open('https://drive.google.com/drive/folders/1QJE3hMdNzMgsUFtgElCB5mdWKqyYMRsi?usp=sharing', '_blank')">
 Gdrive
@@ -167,6 +175,77 @@ $('closeLibraryBtn').onclick=()=>$('libraryPanel').style.display='none';
 $('librarySearch').oninput=renderLibrary;
 $('importLibraryBtn').onclick=()=>$('multiFileInput').click();
 $('addLibraryBtn').onclick=()=>addToLibrary(currentSong());
+ // Compartilhar o site.
+ $('shareSiteBtn').onclick=async()=>{
+  const url='https://cifrainteligente-stack.github.io/leitordecifras/';
+  try{
+   if(navigator.share) await navigator.share({title:'Leitor de Cifras',text:'Acesse o Leitor de Cifras Offline.',url});
+   else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(url);alert('Link do site copiado!');}
+   else prompt('Copie o link do site:',url);
+  }catch(e){if(e.name!=='AbortError')alert('Não foi possível compartilhar.');}
+ };
+ // Compartilhar a música em um link que abre o site com a cifra carregada.
+
+$('shareSongBtn').onclick = async () => {
+  try {
+    const song = {
+      nome: titleEl.textContent.trim() || 'Cifra sem título',
+      conteudo: contentEl.innerHTML,
+      meta: metaEl.textContent || ''
+    };
+
+    const bytes = new TextEncoder().encode(JSON.stringify(song));
+
+    let binary = '';
+    const chunkSize = 8192;
+
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(
+        ...bytes.subarray(i, i + chunkSize)
+      );
+    }
+
+    const encoded = btoa(binary)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+
+    const url =
+      'https://cifrainteligente-stack.github.io/leitordecifras/#musica='
+      + encoded;
+
+    if (navigator.share && navigator.canShare) {
+      const dados = {
+        title: song.nome,
+        text: 'Abra esta música no Leitor de Cifras.',
+        url: url
+      };
+
+      if (navigator.canShare(dados)) {
+        await navigator.share(dados);
+        return;
+      }
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url);
+      alert('Link da música copiado! Agora é só enviar pelo WhatsApp.');
+      return;
+    }
+
+    prompt('Copie o link da música:', url);
+
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+
+    console.error('Erro ao compartilhar:', e);
+
+    alert(
+      'Erro ao compartilhar: ' +
+      (e.message || e.name || 'Erro desconhecido')
+    );
+  }
+};
 $('editBtn').onclick=()=>setLocked(!locked);
 $('lockBtn').onclick=()=>setLocked(!locked);
 function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
@@ -187,6 +266,19 @@ $('fullBtn').onclick=async()=>{try{if(!document.fullscreenElement)await document
 $('cleanBtn').onclick=()=>document.body.classList.add('clean');$('revealBtn').onclick=()=>document.body.classList.remove('clean');document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('clean')});
 contentEl.addEventListener('input',scheduleSave);titleEl.addEventListener('input',()=>{scheduleSave();renderQuickSongs()});
 try{const saved=JSON.parse(localStorage.getItem(DOC_KEY)||'null');if(saved){titleEl.textContent=saved.nome||'Cifra';contentEl.innerHTML=saved.conteudo||'';metaEl.textContent=saved.meta||'Cifra salva neste aparelho'}}catch(e){}
+ // Abre automaticamente a música recebida pelo link compartilhado.
+ try{
+  const match=location.hash.match(/(?:^#|&)musica=([A-Za-z0-9_-]+)/);
+  if(match){
+   const base64=match[1].replace(/-/g,'+').replace(/_/g,'/');
+   const binary=atob(base64);
+   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+   const song=JSON.parse(new TextDecoder().decode(bytes));
+   openSong(song);
+   history.replaceState(null,'',location.pathname+location.search);
+   setStatus('Música recebida — toque em Editar para alterar');
+  }
+ }catch(e){alert('O link da música está inválido ou incompleto.');}
 setLocked(true);renderQuickSongs();
 // SISTEMA OBS
 $('obsBtn').onclick = () => {

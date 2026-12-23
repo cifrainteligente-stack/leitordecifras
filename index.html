@@ -417,11 +417,20 @@ window.addEventListener("appinstalled", () => {
 
 // Registrar Service Worker
 if ("serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try {
+      const registro = await navigator.serviceWorker.register(
+        "./service-worker.js",
+        { updateViaCache: "none" }
+      );
 
-  navigator.serviceWorker.register("./service-worker.js")
-    .then(() => console.log("SW registrado"))
-    .catch((err) => console.log("Erro SW:", err));
+      await registro.update();
 
+      console.log("Sistema de atualização ativo.");
+    } catch (erro) {
+      console.log("Erro ao atualizar:", erro);
+    }
+  });
 }
 // SISTEMA DE OBSERVAÇÕES
 $('obsBtn').onclick = () => {
